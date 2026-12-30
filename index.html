@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>API Workbench DevTools — JSON inspector</title>
+<meta name="description" content="Inspect API JSON responses offline: validate, format, tree view, JSONPath query, search, diff, TypeScript generation, stats and saved snippets.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">{ }</div>
+    <div>
+      <h1>API Workbench <span>DevTools</span></h1>
+      <p>Inspect API JSON responses — validate, query, diff &amp; generate types. Fully offline.</p>
+    </div>
+  </div>
+  <div class="samples" role="group" aria-label="Load a sample payload">
+    <span>Sample:</span>
+    <button type="button" data-sample="users">User list</button>
+    <button type="button" data-sample="order">Order</button>
+    <button type="button" data-sample="error">Error response</button>
+    <button type="button" data-sample="weather">Weather</button>
+  </div>
+</header>
+
+<main class="layout">
+  <!-- Left: input -->
+  <section class="panel input-panel" aria-label="JSON input">
+    <div class="panel-head">
+      <h2>Request / response JSON</h2>
+      <span id="validBadge" class="badge">—</span>
+    </div>
+    <div class="toolbar">
+      <button type="button" id="btnFormat">Format</button>
+      <button type="button" id="btnMinify">Minify</button>
+      <button type="button" id="btnSort">Sort keys</button>
+      <button type="button" id="btnCopyInput">Copy</button>
+      <button type="button" id="btnDownloadJson">Download .json</button>
+      <label class="file-btn">Open file<input type="file" id="fileInput" accept=".json,application/json,text/plain" hidden></label>
+      <button type="button" id="btnClear" class="ghost">Clear</button>
+    </div>
+    <textarea id="jsonInput" spellcheck="false" aria-label="Paste JSON here"
+      placeholder='Paste an API response here, e.g. {"status":"ok","data":[...]}'></textarea>
+    <p id="errorBox" class="error-box" hidden></p>
+    <p class="hint" id="inputMeta">0 characters</p>
+  </section>
+
+  <!-- Right: tools -->
+  <section class="panel tools-panel" aria-label="Inspection tools">
+    <nav class="tabs" role="tablist" aria-label="Tools">
+      <button type="button" role="tab" data-tab="tree" class="active">Tree</button>
+      <button type="button" role="tab" data-tab="query">Query</button>
+      <button type="button" role="tab" data-tab="search">Search</button>
+      <button type="button" role="tab" data-tab="diff">Diff</button>
+      <button type="button" role="tab" data-tab="typescript">TypeScript</button>
+      <button type="button" role="tab" data-tab="stats">Stats</button>
+      <button type="button" role="tab" data-tab="snippets">Snippets</button>
+    </nav>
+
+    <div class="tab-page active" id="tab-tree">
+      <div class="toolbar">
+        <button type="button" id="btnExpandAll">Expand all</button>
+        <button type="button" id="btnCollapseAll">Collapse all</button>
+        <span class="hint">Click a key to copy its path.</span>
+      </div>
+      <div id="treeView" class="tree code-pane" aria-live="polite"></div>
+    </div>
+
+    <div class="tab-page" id="tab-query">
+      <form id="queryForm" class="inline-form">
+        <input id="queryInput" type="text" spellcheck="false" value="$.data.users[*].email"
+          aria-label="JSONPath query" placeholder="$.data.users[*].id">
+        <button type="submit">Run query</button>
+        <button type="button" id="btnCopyQuery">Copy results</button>
+      </form>
+      <p class="hint">Supports <code>$.a.b</code>, <code>$.a[0]</code>, <code>$.a[-1]</code>,
+        <code>$.a[*].id</code>, <code>$..id</code> (recursive), <code>$['trace-id']</code>, <code>$.a[0,2]</code>.</p>
+      <div class="chips">
+        <button type="button" class="chip" data-query="$.data.users[*].email">all emails</button>
+        <button type="button" class="chip" data-query="$..id">every id</button>
+        <button type="button" class="chip" data-query="$.data.users[0]">first user</button>
+        <button type="button" class="chip" data-query="$..*">all descendants</button>
+      </div>
+      <pre id="queryOutput" class="code-pane output"></pre>
+    </div>
+
+    <div class="tab-page" id="tab-search">
+      <form id="searchForm" class="inline-form">
+        <input id="searchInput" type="search" placeholder="Search keys and values, e.g. email or Dhaka" aria-label="Search text">
+        <button type="submit">Search</button>
+      </form>
+      <p class="hint" id="searchMeta">Matches show their full path — click a path to copy it.</p>
+      <ul id="searchResults" class="result-list"></ul>
+    </div>
+
+    <div class="tab-page" id="tab-diff">
+      <p class="hint">Compare the main JSON (left) against a second document below.</p>
+      <textarea id="diffInput" spellcheck="false" aria-label="Second JSON document to compare"
+        placeholder="Paste the second JSON document here…"></textarea>
+      <div class="toolbar">
+        <button type="button" id="btnDiff">Compare</button>
+        <button type="button" id="btnDiffSample">Load a changed copy</button>
+        <span class="hint" id="diffMeta"></span>
+      </div>
+      <ul id="diffResults" class="result-list"></ul>
+    </div>
+
+    <div class="tab-page" id="tab-typescript">
+      <form id="tsForm" class="inline-form">
+        <label>Root name <input id="tsRootName" type="text" value="ApiResponse" spellcheck="false"></label>
+        <button type="submit">Generate</button>
+        <button type="button" id="btnCopyTs">Copy</button>
+        <button type="button" id="btnDownloadTs">Download .ts</button>
+      </form>
+      <p class="hint">Nested objects become interfaces; arrays of objects merge keys
+        (missing keys become optional); mixed types become unions.</p>
+      <pre id="tsOutput" class="code-pane output"></pre>
+    </div>
+
+    <div class="tab-page" id="tab-stats">
+      <div id="statsGrid" class="stats-grid"></div>
+      <h3>Largest arrays</h3>
+      <ul id="arrayStats" class="result-list"></ul>
+    </div>
+
+    <div class="tab-page" id="tab-snippets">
+      <form id="snippetForm" class="inline-form">
+        <input id="snippetName" type="text" placeholder="Snippet name, e.g. login response" aria-label="Snippet name">
+        <button type="submit">Save current JSON</button>
+      </form>
+      <div class="toolbar">
+        <button type="button" id="btnExportSnippets">Export snippets</button>
+        <label class="file-btn">Import snippets<input type="file" id="importSnippets" accept=".json,application/json" hidden></label>
+      </div>
+      <p class="hint">Snippets and recent history live in your browser (localStorage) — nothing leaves this page.</p>
+      <h3>Saved snippets</h3>
+      <ul id="snippetList" class="result-list"></ul>
+      <h3>Recent history</h3>
+      <ul id="historyList" class="result-list"></ul>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>API Workbench DevTools · built by Al Rafi Nayan · MIT licensed ·
+     no network calls, no tracking — your payloads never leave the browser.</p>
+</footer>
+<p id="toast" class="toast" role="status" aria-live="polite" hidden></p>
+
+<script src="logic.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
